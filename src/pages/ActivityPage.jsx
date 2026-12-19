@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import moment from 'moment'
 import PageHeader from '../components/PageHeader'
@@ -13,7 +13,6 @@ export default function ActivityPage() {
   const { api, account } = useOutletContext()
   const [events, setEvents] = useState([])
   const [loading, setLoading] = useState(true)
-  const [query, setQuery] = useState('')
   const [appliedQuery, setAppliedQuery] = useState('')
   const [type, setType] = useState('all')
   const [density, setDensity] = useState('comfortable')
@@ -31,14 +30,8 @@ export default function ActivityPage() {
     }
   }, [account])
 
-  // Apply the search a beat after the last keystroke rather than on every one.
-  useEffect(() => {
-    const timer = setTimeout(() => setAppliedQuery(query), SEARCH_DELAY_MS)
-    return () => clearTimeout(timer)
-  }, [query])
-
   const needle = appliedQuery.trim().toLowerCase()
-  const filtered = events.filter((event) => {
+  const filtered = useMemo(() => events.filter((event) => {
     if (type !== 'all' && event.type !== type) return false
     if (!needle) return true
     return (
@@ -46,7 +39,7 @@ export default function ActivityPage() {
       event.actor.toLowerCase().includes(needle) ||
       event.target.toLowerCase().includes(needle)
     )
-  })
+  }), [events, type, needle])
 
   const countsByType = {}
   for (const event of events) {
@@ -89,14 +82,7 @@ export default function ActivityPage() {
       </div>
 
       <div className="filters">
-        <input
-          type="search"
-          className="input input--search"
-          placeholder="Search by person, customer or message"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          aria-label="Search activity"
-        />
+        <SearchBox onSearch={setAppliedQuery} />
         <div className="chips">
           <button type="button" className={`chip ${type === 'all' ? 'is-active' : ''}`} onClick={() => setType('all')}>
             All
@@ -122,5 +108,28 @@ export default function ActivityPage() {
         )}
       </div>
     </div>
+  )
+}
+
+// Keeps the search text in its own state, so typing only re-renders this box.
+// The page hears about the search a beat after the last keystroke.
+function SearchBox({ onSearch }) {
+  const [query, setQuery] = useState('')
+
+  // Apply the search a beat after the last keystroke rather than on every one.
+  useEffect(() => {
+    const timer = setTimeout(() => onSearch(query), SEARCH_DELAY_MS)
+    return () => clearTimeout(timer)
+  }, [query, onSearch])
+
+  return (
+    <input
+      type="search"
+      className="input input--search"
+      placeholder="Search by person, customer or message"
+      value={query}
+      onChange={(e) => setQuery(e.target.value)}
+      aria-label="Search activity"
+    />
   )
 }
